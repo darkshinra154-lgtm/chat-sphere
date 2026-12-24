@@ -47,5 +47,19 @@
                 <data android:scheme="digitalchat" android:host="open" />
             </intent-filter>
         </activity>
+
+        <!-- Disable optional ProfileInstaller auto-run to prevent NoClassDefFoundError on AbstractResolvableFuture on some devices -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+                tools:node="remove" />
+        </provider>
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
     </application>
 </manifest>
