@@ -296,7 +296,8 @@ fun ChatDetailScreen(
         }
 
         // Reply bar
-        if (replyTarget != null) {
+        val target = replyTarget
+        if (target != null) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -304,7 +305,7 @@ fun ChatDetailScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(if (isArabic) "رد على رسالة" else "Replying to", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        Text(replyTarget!!.text, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                        Text(target.text, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                     }
                     IconButton(onClick = { replyTarget = null }) {
                         Icon(Icons.Outlined.Close, contentDescription = if (isArabic) "إغلاق الرد" else "Cancel reply")

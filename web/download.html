@@ -49,7 +49,7 @@
       const latestBox = document.getElementById('latest-box');
       const historyList = document.getElementById('history-list');
       try {
-        const res = await fetch('/v1/releases');
+        const res = await fetch('/v1/releases', { headers: { 'ngrok-skip-browser-warning': 'true' } });
         const data = await res.json();
         latestBox.replaceChildren();
         if (!data.latest) {

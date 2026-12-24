@@ -10,6 +10,7 @@ import { handleExtensionRoutes } from './routes/extensions.mjs';
 import { handleMessagingRoutes } from './routes/messaging.mjs';
 import { handleSocialRoutes } from './routes/social.mjs';
 import { RateLimiter, safeResolveInside } from './security.mjs';
+import { startTunnel, stopTunnel } from './tunnel.mjs';
 import { WebSocketHub } from './ws.mjs';
 
 const STATIC_MIME = {
@@ -50,7 +51,7 @@ export function createDigitalServer(overrides = {}) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('vary', 'Origin');
       res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader('access-control-allow-headers', 'Content-Type, Authorization, X-Requested-With, ngrok-skip-browser-warning');
     }
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
@@ -159,8 +160,22 @@ export function createDigitalServer(overrides = {}) {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 if (isMain) {
   const app = createDigitalServer();
-  app.start().then(({ port, host }) => {
+  app.start().then(async ({ port, host }) => {
     console.log(`Digital Platform Server listening on http://${host}:${port}`);
+    if (app.config.ngrokEnabled) {
+      try {
+        const publicUrl = await startTunnel(port, {
+          authtoken: app.config.ngrokAuthToken,
+          domain: app.config.ngrokDomain,
+          localHost: app.config.localHost,
+        });
+        app.config.publicBaseUrl = publicUrl.replace(/\/+$/, '');
+        console.log(`Public (ngrok): ${app.config.publicBaseUrl}`);
+        console.log('Keep this process running. Press Ctrl+C to stop.');
+      } catch (err) {
+        console.error('Tunnel error:', err.message);
+      }
+    }
     if (app.config.usesEphemeralSecrets) {
       console.warn('Warning: Using ephemeral JWT secrets. Set JWT_ACCESS_SECRET / JWT_REFRESH_SECRET in .env for production.');
     }
@@ -171,4 +186,13 @@ if (isMain) {
       console.warn('Info: GOOGLE_CLIENT_ID is not set. Google OAuth sign-in will report GOOGLE_OAUTH_NOT_CONFIGURED.');
     }
   });
+
+  const shutdown = async () => {
+    console.log('\nStopping...');
+    await stopTunnel();
+    await app.stop();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }

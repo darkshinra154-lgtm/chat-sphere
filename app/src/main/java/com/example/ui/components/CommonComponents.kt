@@ -140,8 +140,8 @@ fun ServerConfigDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (isArabic) "أدخل رابط خادمك المستقل (مثال: http://10.0.2.2:8080 للمحاكي أو https://api.yourdomain.com للإنتاج)."
-                    else "Enter your self-hosted server URL (e.g. http://10.0.2.2:8080 or https://api.yourdomain.com).",
+                    if (isArabic) "أدخل رابط خادمك المستقل (مثال: https://composure-hatchet-parasail.ngrok-free.dev أو http://10.0.2.2:8080 للمحاكي)."
+                    else "Enter your self-hosted server URL (e.g. https://composure-hatchet-parasail.ngrok-free.dev or http://10.0.2.2:8080).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

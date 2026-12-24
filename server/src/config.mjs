@@ -47,16 +47,36 @@ export function createConfig(overrides = {}) {
   const refreshSecret = overrides.jwtRefreshSecret || process.env.JWT_REFRESH_SECRET || ephemeralRefresh;
   const signedUrlSecret = overrides.signedUrlSecret || process.env.SIGNED_URL_SECRET || ephemeralSignedUrl;
 
+  const ngrokDomain = (overrides.ngrokDomain ?? process.env.NGROK_DOMAIN ?? '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  const ngrokAuthToken = (overrides.ngrokAuthToken ?? process.env.NGROK_AUTHTOKEN ?? '').trim();
+  const ngrokEnabled =
+    overrides.ngrokEnabled ??
+    (process.env.NGROK_ENABLED === 'true' ||
+      process.argv.includes('--tunnel') ||
+      (process.env.NGROK_ENABLED !== 'false' && Boolean(ngrokAuthToken)));
+
   const allowedOrigins = (overrides.allowedOrigins || process.env.ALLOWED_ORIGINS || 'http://localhost:8080,http://127.0.0.1:8080')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+  if (ngrokDomain && !allowedOrigins.includes(`https://${ngrokDomain}`)) {
+    allowedOrigins.push(`https://${ngrokDomain}`);
+  }
+
+  const defaultPublicUrl = ngrokDomain ? `https://${ngrokDomain}` : 'http://localhost:8080';
 
   return {
     rootDir: ROOT_DIR,
     port: Number(overrides.port ?? process.env.PORT ?? 8080),
     host: overrides.host || process.env.HOST || '0.0.0.0',
-    publicBaseUrl: (overrides.publicBaseUrl || process.env.PUBLIC_BASE_URL || 'http://localhost:8080').replace(/\/+$/, ''),
+    localHost: (overrides.localHost ?? process.env.LOCAL_HOST ?? '127.0.0.1').trim() || '127.0.0.1',
+    publicBaseUrl: (overrides.publicBaseUrl || process.env.PUBLIC_BASE_URL || defaultPublicUrl).replace(/\/+$/, ''),
+    ngrokEnabled,
+    ngrokDomain,
+    ngrokAuthToken,
     dataDir,
     storageDir,
     backupDir,

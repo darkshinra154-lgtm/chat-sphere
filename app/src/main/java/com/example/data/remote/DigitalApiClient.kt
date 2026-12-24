@@ -49,7 +49,9 @@ class DigitalApiClient {
                 errorMessage = "عنوان الخادم يجب أن يبدأ بـ http:// أو https://",
             )
         }
-        val reqBuilder = Request.Builder().url("$cleanBase$path")
+        val reqBuilder = Request.Builder()
+            .url("$cleanBase$path")
+            .header("ngrok-skip-browser-warning", "true")
         if (!accessToken.isNullOrBlank()) {
             reqBuilder.header("Authorization", "Bearer $accessToken")
         }
@@ -98,6 +100,7 @@ class DigitalApiClient {
             .replaceFirst("http://", "ws://")
         val req = Request.Builder()
             .url("$wsBase/ws?token=$accessToken")
+            .header("ngrok-skip-browser-warning", "true")
             .build()
 
         activeSocket = httpClient.newWebSocket(req, object : WebSocketListener() {

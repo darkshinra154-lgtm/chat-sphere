@@ -3,17 +3,22 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 private val Context.digitalPrefs by preferencesDataStore(name = "digital_settings")
 
+const val DEFAULT_SERVER_URL = "https://composure-hatchet-parasail.ngrok-free.dev"
+
 data class StoredPrefs(
-    val serverBaseUrl: String = "http://10.0.2.2:8080",
+    val serverBaseUrl: String = DEFAULT_SERVER_URL,
     val language: AppLanguage = AppLanguage.AR,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val accessToken: String? = null,
@@ -59,9 +64,13 @@ class PreferencesStore(private val context: Context) {
         val DATA_SAVER_CALLS = booleanPreferencesKey("data_saver_calls")
     }
 
-    val prefsFlow: Flow<StoredPrefs> = context.digitalPrefs.data.map { p ->
+    val prefsFlow: Flow<StoredPrefs> = context.digitalPrefs.data
+        .catch { err ->
+            if (err is IOException) emit(emptyPreferences()) else throw err
+        }
+        .map { p ->
         StoredPrefs(
-            serverBaseUrl = p[Keys.SERVER_URL] ?: "http://10.0.2.2:8080",
+            serverBaseUrl = p[Keys.SERVER_URL] ?: DEFAULT_SERVER_URL,
             language = if (p[Keys.LANGUAGE] == "en") AppLanguage.EN else AppLanguage.AR,
             themeMode = when (p[Keys.THEME]) {
                 "light" -> AppThemeMode.LIGHT

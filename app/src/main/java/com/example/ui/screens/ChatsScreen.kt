@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -56,13 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.ConversationItem
 import com.example.ui.DigitalViewModel
@@ -203,7 +202,6 @@ fun ChatsScreen(
             }
 
             if (filtered.isEmpty()) {
-                val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_empty_chats) else null
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -211,11 +209,9 @@ fun ChatsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    AsyncImage(
-                        model = R.drawable.img_empty_chats,
+                    Image(
+                        painter = painterResource(R.drawable.img_empty_chats),
                         contentDescription = if (isArabic) "لا توجد محادثات بعد" else "No chats yet",
-                        placeholder = previewPainter,
-                        error = previewPainter,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth(0.62f)

@@ -147,10 +147,11 @@ private fun DigitalAppRoot(vm: DigitalViewModel) {
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val isExpanded = maxWidth >= 700.dp
-                        if (activeConv != null && !isExpanded) {
+                        val currentActiveConv = activeConv
+                        if (currentActiveConv != null && !isExpanded) {
                             ChatDetailScreen(
                                 vm = vm,
-                                conversation = activeConv!!,
+                                conversation = currentActiveConv,
                                 messages = messages,
                                 draft = draft,
                                 currentUserId = prefs.currentUserId,
@@ -184,11 +185,11 @@ private fun DigitalAppRoot(vm: DigitalViewModel) {
                                         onOpenChat = { vm.openConversation(it) },
                                     )
                                 }
-                                if (activeConv != null && currentTab == MainTab.CHATS) {
+                                if (currentActiveConv != null && currentTab == MainTab.CHATS) {
                                     Box(modifier = Modifier.weight(0.55f)) {
                                         ChatDetailScreen(
                                             vm = vm,
-                                            conversation = activeConv!!,
+                                            conversation = currentActiveConv,
                                             messages = messages,
                                             draft = draft,
                                             currentUserId = prefs.currentUserId,

@@ -9,7 +9,11 @@
   },
   "scripts": {
     "start": "node src/index.mjs",
+    "start:tunnel": "node src/index.mjs --tunnel",
     "test": "node --test test/server.test.mjs",
     "backup": "node src/backup.mjs"
+  },
+  "dependencies": {
+    "@ngrok/ngrok": "^1.8.1"
   }
 }

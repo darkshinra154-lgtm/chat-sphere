@@ -100,7 +100,7 @@
     }
 
     async function api(path, options = {}) {
-      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      const headers = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true', ...(options.headers || {}) };
       if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
       const res = await fetch(path, { ...options, headers });
       const data = await res.json().catch(() => ({}));
@@ -109,7 +109,7 @@
     }
 
     async function checkBootstrap() {
-      const res = await fetch('/v1/admin/bootstrap-status');
+      const res = await fetch('/v1/admin/bootstrap-status', { headers: { 'ngrok-skip-browser-warning': 'true' } });
       const data = await res.json();
       isBootstrapMode = Boolean(data.needsSetup);
       if (isBootstrapMode) {

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,10 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +55,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
-import coil.compose.AsyncImage
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.data.model.ServerConfig
 import com.example.ui.DigitalViewModel
@@ -93,8 +93,6 @@ fun AuthScreen(
     var twoStepPin by remember { mutableStateOf("") }
     var needsTwoStep by remember { mutableStateOf(false) }
 
-    val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_welcome_hero) else null
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -103,11 +101,9 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 8f)) {
-            AsyncImage(
-                model = R.drawable.img_welcome_hero,
+            Image(
+                painter = painterResource(R.drawable.img_welcome_hero),
                 contentDescription = if (isArabic) "شعار منصة ديجيتال" else "Digital Platform Hero",
-                placeholder = previewPainter,
-                error = previewPainter,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -346,16 +342,26 @@ fun AuthScreen(
                         }
                         val activity = context as? Activity ?: return@OutlinedButton
                         scope.launch {
-                            runCatching {
+                            try {
                                 val option = GetSignInWithGoogleOption.Builder(clientId).build()
                                 val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                                 val cred = CredentialManager.create(activity).getCredential(activity, request).credential
                                 val idToken = GoogleIdTokenCredential.createFrom(cred.data).idToken
                                 vm.loginWithGoogleIdToken(idToken, onSuccess = onAuthenticated)
-                            }.onFailure { err ->
+                            } catch (_: NoCredentialException) {
+                                vm.showInfo(
+                                    if (isArabic) "لا يوجد حساب Google مسجّل على هذا الجهاز حاليًا."
+                                    else "No Google account is available on this device.",
+                                )
+                            } catch (err: GetCredentialException) {
                                 vm.showInfo(
                                     if (isArabic) "تعذر إكمال Google OAuth: ${err.localizedMessage ?: "أُلغي الطلب"}"
                                     else "Google OAuth cancelled or failed: ${err.localizedMessage}",
+                                )
+                            } catch (err: Throwable) {
+                                vm.showInfo(
+                                    if (isArabic) "تعذر التحقق عبر Google: ${err.localizedMessage ?: "خطأ غير متوقع"}"
+                                    else "Google Sign-In error: ${err.localizedMessage}",
                                 )
                             }
                         }

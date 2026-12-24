@@ -23,12 +23,14 @@ import com.example.data.model.UiNotice
 import com.example.data.repository.DigitalRepository
 import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.AppThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 class DigitalViewModel(private val repo: DigitalRepository) : ViewModel() {
@@ -106,14 +108,19 @@ class DigitalViewModel(private val repo: DigitalRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             runCatching {
-                val pub = E2eeEngine.getLocalPublicKeyBase64()
-                _safetyFingerprint.value = E2eeEngine.computeSafetyFingerprint(pub)
+                val fp = withContext(Dispatchers.Default) {
+                    val pub = E2eeEngine.getLocalPublicKeyBase64()
+                    E2eeEngine.computeSafetyFingerprint(pub)
+                }
+                _safetyFingerprint.value = fp
             }
-            checkServerConfig()
-            val p = repo.currentPrefs()
-            if (!p.accessToken.isNullOrBlank()) {
-                syncAllData()
-                connectWs()
+            runCatching {
+                checkServerConfig()
+                val p = repo.currentPrefs()
+                if (!p.accessToken.isNullOrBlank()) {
+                    syncAllData()
+                    connectWs()
+                }
             }
         }
     }
