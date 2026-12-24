@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحميل تطبيق ديجيتال APK</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/"><span class="brand-mark">د</span><span>ديجيتال Digital</span></a>
+      <div class="nav-links">
+        <a class="btn btn-outline" href="/">الرئيسية</a>
+        <a class="btn btn-primary" href="/admin">لوحة الإدارة</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding:36px 20px;">
+    <h1>تحميل تطبيق ديجيتال لنظام Android</h1>
+    <p class="muted">يتم عرض الإصدار الحالي وتاريخ النشر وحجم الملف وسجل التغييرات مباشرةً من الخادم.</p>
+
+    <div id="latest-box" class="card" style="margin-top:20px;">
+      <p class="muted">جارٍ تحميل معلومات الإصدار من الخادم...</p>
+    </div>
+
+    <h2 style="margin-top:36px;">سجل الإصدارات والتحديثات</h2>
+    <div id="history-list" class="stack"></div>
+  </main>
+
+  <footer>
+    <div class="container">تأكد من التحقق من بصمة SHA-256 بعد تحميل ملف APK.</div>
+  </footer>
+
+  <script>
+    function formatSize(bytes) {
+      if (!bytes) return 'غير مرفق ملف بعد';
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1 ? `${mb.toFixed(2)} MB` : `${(bytes / 1024).toFixed(1)} KB`;
+    }
+    function el(tag, props = {}, text = '') {
+      const node = document.createElement(tag);
+      Object.assign(node, props);
+      if (text) node.textContent = text;
+      return node;
+    }
+    async function loadReleases() {
+      const latestBox = document.getElementById('latest-box');
+      const historyList = document.getElementById('history-list');
+      try {
+        const res = await fetch('/v1/releases');
+        const data = await res.json();
+        latestBox.replaceChildren();
+        if (!data.latest) {
+          latestBox.append(
+            el('h3', {}, 'لا يوجد ملف APK مرفوع بعد'),
+            el('p', { className: 'muted' }, 'يمكن لمدير المنصة رفع أول إصدار رسمي APK مع سجل التغييرات من لوحة الإدارة المحمية.')
+          );
+          return;
+        }
+        const rel = data.latest;
+        const row = el('div', { className: 'row', style: 'justify-content:space-between;' });
+        const info = el('div', { className: 'stack', style: 'gap:4px;' });
+        info.append(
+          el('h3', { style: 'margin:0;' }, `الإصدار ${rel.versionName} (Build ${rel.versionCode})`),
+          el('div', { className: 'muted' }, `التاريخ: ${new Date(rel.releasedAt).toLocaleDateString('ar')} • الحجم: ${formatSize(rel.byteSize)}`),
+          el('p', { style: 'white-space:pre-wrap;margin:8px 0 0;' }, rel.changelog || 'تحديثات وتحسينات في الأداء والأمان.')
+        );
+        if (rel.checksum) {
+          info.append(el('small', { className: 'muted', style: 'font-family:monospace;word-break:break-all;' }, `SHA-256: ${rel.checksum}`));
+        }
+        row.append(info);
+        if (rel.downloadUrl) {
+          const btn = el('a', { className: 'btn btn-accent', href: rel.downloadUrl }, 'تحميل APK الآن');
+          row.append(btn);
+        }
+        latestBox.append(row);
+
+        historyList.replaceChildren();
+        for (const r of data.releases) {
+          const card = el('div', { className: 'card' });
+          card.append(
+            el('h3', {}, `v${r.versionName} (Build ${r.versionCode}) — ${new Date(r.releasedAt).toLocaleDateString('ar')}`),
+            el('p', { style: 'white-space:pre-wrap;' }, r.changelog || '—')
+          );
+          if (r.downloadUrl) {
+            card.append(el('a', { className: 'btn btn-outline', href: r.downloadUrl, style: 'margin-top:10px;' }, `تحميل (${formatSize(r.byteSize)})`));
+          }
+          historyList.append(card);
+        }
+      } catch {
+        latestBox.replaceChildren(el('p', { className: 'muted' }, 'تعذر الاتصال بالخادم لجلب الإصدارات.'));
+      }
+    }
+    loadReleases();
+  </script>
+</body>
+</html>

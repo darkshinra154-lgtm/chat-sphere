@@ -1,0 +1,15 @@
+{
+  "name": "digital-platform-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone self-hosted Node.js server for Digital (ديجيتال) messaging platform with atomic JSON-file database, WebSocket real-time hub, WebRTC signaling, Brevo email verification, Google OAuth verification, media storage, web portal, and protected admin API.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/server.test.mjs",
+    "backup": "node src/backup.mjs"
+  }
+}

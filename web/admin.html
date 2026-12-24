@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة منصة ديجيتال</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="/"><span class="brand-mark">د</span><span>إدارة ديجيتال</span></a>
+      <div class="nav-links">
+        <a class="btn btn-outline" href="/download">صفحة التحميل</a>
+        <button id="logout-btn" class="btn btn-outline hidden">تسجيل الخروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding:28px 20px;">
+    <section id="auth-section" class="card" style="max-width:460px;margin:40px auto;">
+      <h2 id="auth-title" style="margin-top:0;">دخول مدير المنصة</h2>
+      <p id="auth-desc" class="muted">أدخل رمز دخول الإدارة المهيأ على الخادم.</p>
+      <div class="stack">
+        <input id="passcode-input" type="password" placeholder="كلمة مرور الإدارة" autocomplete="current-password" />
+        <button id="auth-submit" class="btn btn-primary">دخول</button>
+        <div id="auth-error" class="muted" style="color:var(--danger);"></div>
+      </div>
+    </section>
+
+    <section id="dashboard-section" class="hidden stack" style="gap:24px;">
+      <div class="row" style="justify-content:space-between;">
+        <h1 style="margin:0;">لوحة التشغيل والمراقبة</h1>
+        <div class="row">
+          <button id="backup-btn" class="btn btn-outline">إنشاء نسخة احتياطية JSON</button>
+          <button id="refresh-btn" class="btn btn-primary">تحديث</button>
+        </div>
+      </div>
+
+      <div id="stats-grid" class="grid"></div>
+      <div id="integrations-card" class="card"></div>
+
+      <div class="card">
+        <h3>التحكم عن بُعد في الميزات (Feature Flags)</h3>
+        <p class="muted" style="margin-bottom:14px;">تغييراتك تُطبّق فورًا على التطبيق عند مزامنة الإعدادات دون إعادة بناء APK.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>المفتاح</th><th>الوصف</th><th>الحالة</th><th>إجراء</th></tr></thead>
+            <tbody id="flags-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>نشر إصدار جديد لتطبيق APK</h3>
+        <div class="grid" style="margin:12px 0;">
+          <input id="rel-version" placeholder="رقم الإصدار (مثال: 1.1.0)" />
+          <input id="rel-code" type="number" placeholder="Build Code (مثال: 2)" />
+          <input id="rel-file" type="file" accept=".apk" />
+        </div>
+        <textarea id="rel-changelog" rows="3" placeholder="سجل التغييرات لهذا الإصدار..."></textarea>
+        <div class="row" style="margin-top:12px;">
+          <button id="publish-rel-btn" class="btn btn-accent">نشر الإصدار</button>
+          <span id="rel-status" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>البلاغات المفتوحة</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>النوع</th><th>السبب</th><th>الحالة</th><th>إجراء</th></tr></thead>
+            <tbody id="reports-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>سجل التدقيق الأخير (بدون نصوص الرسائل الخاصة)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الوقت</th><th>الإجراء</th><th>الهدف</th></tr></thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Token stored strictly in JS memory (never localStorage)
+    let adminToken = null;
+    let isBootstrapMode = false;
+
+    function el(tag, props = {}, text = '') {
+      const node = document.createElement(tag);
+      Object.assign(node, props);
+      if (text !== '') node.textContent = text;
+      return node;
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function checkBootstrap() {
+      const res = await fetch('/v1/admin/bootstrap-status');
+      const data = await res.json();
+      isBootstrapMode = Boolean(data.needsSetup);
+      if (isBootstrapMode) {
+        document.getElementById('auth-title').textContent = 'إعداد كلمة مرور الإدارة لأول مرة';
+        document.getElementById('auth-desc').textContent = 'اختر كلمة مرور قوية (10 أحرف على الأقل) لقفل لوحة الإدارة.';
+        document.getElementById('auth-submit').textContent = 'حفظ والدخول';
+      }
+    }
+
+    async function loadDashboard() {
+      const data = await api('/v1/admin/overview');
+      const statsGrid = document.getElementById('stats-grid');
+      statsGrid.replaceChildren();
+      const cards = [
+        ['المستخدمون', data.stats.users],
+        ['المحادثات', data.stats.conversations],
+        ['الرسائل', data.stats.messages],
+        ['المجموعات', data.stats.groups],
+        ['القنوات', data.stats.channels],
+        ['اتصالات WS النشطة', data.activeWebSockets],
+        ['بلاغات مفتوحة', data.stats.reportsOpen],
+      ];
+      for (const [label, value] of cards) {
+        const c = el('div', { className: 'card' });
+        c.append(el('div', { className: 'stat-value' }, String(value)), el('div', { className: 'stat-label' }, label));
+        statsGrid.append(c);
+      }
+
+      const intCard = document.getElementById('integrations-card');
+      intCard.replaceChildren(el('h3', {}, 'حالة التكاملات ومتغيرات البيئة'));
+      const intRow = el('div', { className: 'row', style: 'margin-top:8px;' });
+      const pairs = [
+        ['Brevo Email', data.integrations.brevoEmailConfigured],
+        ['Google OAuth', data.integrations.googleOAuthConfigured],
+        ['TURN Relay', data.integrations.turnConfigured],
+        ['SFU Server', data.integrations.sfuConfigured],
+        ['Meta Cloud API', data.integrations.metaCloudApiConfigured],
+      ];
+      for (const [name, ok] of pairs) {
+        intRow.append(el('span', { className: `pill ${ok ? 'pill-on' : 'pill-off'}` }, `${name}: ${ok ? 'مهيأ' : 'غير مضبوط'}`));
+      }
+      intCard.append(intRow);
+
+      const flagsBody = document.getElementById('flags-tbody');
+      flagsBody.replaceChildren();
+      for (const flag of Object.values(data.flags)) {
+        const tr = el('tr');
+        const tdBtn = el('td');
+        const btn = el('button', { className: 'btn btn-outline', style: 'padding:4px 12px;font-size:.82rem;' }, flag.enabled ? 'تعطيل' : 'تفعيل');
+        btn.onclick = async () => {
+          await api('/v1/admin/flags', { method: 'PATCH', body: JSON.stringify({ key: flag.key, enabled: !flag.enabled }) });
+          loadDashboard();
+        };
+        tdBtn.append(btn);
+        tr.append(
+          el('td', { style: 'font-family:monospace;font-size:.84rem;' }, flag.key),
+          el('td', {}, flag.description || ''),
+          el('td', {}, flag.enabled ? 'مفعلة' : 'معطلة'),
+          tdBtn
+        );
+        flagsBody.append(tr);
+      }
+
+      const rptBody = document.getElementById('reports-tbody');
+      rptBody.replaceChildren();
+      for (const r of data.reports) {
+        const tr = el('tr');
+        const tdAct = el('td');
+        const resolveBtn = el('button', { className: 'btn btn-outline', style: 'padding:4px 10px;font-size:.8rem;' }, 'إغلاق');
+        resolveBtn.onclick = async () => {
+          await api(`/v1/admin/reports/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved' }) });
+          loadDashboard();
+        };
+        tdAct.append(resolveBtn);
+        tr.append(el('td', {}, r.targetType), el('td', {}, r.reasonCode), el('td', {}, r.status), tdAct);
+        rptBody.append(tr);
+      }
+
+      const auditBody = document.getElementById('audit-tbody');
+      auditBody.replaceChildren();
+      for (const a of data.auditLogs) {
+        const tr = el('tr');
+        tr.append(el('td', {}, new Date(a.occurredAt).toLocaleString('ar')), el('td', {}, a.action), el('td', {}, `${a.targetType} ${a.targetId || ''}`));
+        auditBody.append(tr);
+      }
+    }
+
+    document.getElementById('auth-submit').onclick = async () => {
+      const passcode = document.getElementById('passcode-input').value;
+      const errBox = document.getElementById('auth-error');
+      errBox.textContent = '';
+      try {
+        const endpoint = isBootstrapMode ? '/v1/admin/setup' : '/v1/admin/login';
+        const res = await api(endpoint, { method: 'POST', body: JSON.stringify({ passcode }) });
+        adminToken = res.adminToken;
+        document.getElementById('auth-section').classList.add('hidden');
+        document.getElementById('dashboard-section').classList.remove('hidden');
+        document.getElementById('logout-btn').classList.remove('hidden');
+        loadDashboard();
+      } catch (e) {
+        errBox.textContent = e.message;
+      }
+    };
+
+    document.getElementById('logout-btn').onclick = () => {
+      adminToken = null;
+      document.getElementById('dashboard-section').classList.add('hidden');
+      document.getElementById('logout-btn').classList.add('hidden');
+      document.getElementById('auth-section').classList.remove('hidden');
+      document.getElementById('passcode-input').value = '';
+    };
+
+    document.getElementById('refresh-btn').onclick = loadDashboard;
+    document.getElementById('backup-btn').onclick = async () => {
+      const res = await api('/v1/admin/backup', { method: 'POST' });
+      alert(`تم إنشاء نسخة احتياطية بنجاح:\n${res.backup.path}`);
+    };
+
+    document.getElementById('publish-rel-btn').onclick = async () => {
+      const status = document.getElementById('rel-status');
+      const versionName = document.getElementById('rel-version').value.trim();
+      const versionCode = Number(document.getElementById('rel-code').value || 1);
+      const changelog = document.getElementById('rel-changelog').value.trim();
+      const file = document.getElementById('rel-file').files[0];
+      status.textContent = 'جارٍ النشر...';
+      try {
+        let apkBase64 = null;
+        if (file) {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+          apkBase64 = btoa(binary);
+        }
+        await api('/v1/admin/releases', {
+          method: 'POST',
+          body: JSON.stringify({ versionName, versionCode, changelog, apkBase64 }),
+        });
+        status.textContent = 'تم نشر الإصدار بنجاح!';
+        loadDashboard();
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    };
+
+    checkBootstrap();
+  </script>
+</body>
+</html>

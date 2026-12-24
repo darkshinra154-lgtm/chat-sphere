@@ -1,0 +1,6 @@
+{
+  "name": "ديجيتال",
+  "description": "منصة ديجيتال المستقلة للتواصل الاجتماعي والمراسلة المشفرة مع خادم Node.js وقاعدة بيانات JSON وبوابة ويب للتحميل والإدارة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
